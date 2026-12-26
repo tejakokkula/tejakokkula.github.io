@@ -712,6 +712,24 @@ html{scroll-padding-top:100px}
   #teja .view:not([data-view=home]){animation:none}
 }
 
+
+/* Lightweight glass rendering: avoid continuously sampling page pixels while scrolling. */
+#teja {
+  & :is(.panel,.filters button,.action.outline,.menu-toggle,.orbit,.hero::after,.mast-inner,.mast-inner::before) {
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  & .mast{background:linear-gradient(115deg,rgba(250,250,248,.96),rgba(239,244,245,.92));-webkit-backdrop-filter:none;backdrop-filter:none}
+  & .mast-inner::before{content:none}
+  & .mast.menu-open nav{background:linear-gradient(125deg,rgba(255,255,255,.98),rgba(228,235,239,.96));-webkit-backdrop-filter:none;backdrop-filter:none}
+  & .panel{background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(244,248,249,.42) 56%,rgba(220,229,235,.32));}
+  & .portrait .frame img.cutout{filter:none}
+  & .hero::after{box-shadow:none}
+}
+@media (hover:none),(pointer:coarse){
+  #teja :is(.skill.show,.project:focus-within,.highlight:hover,.info:hover){transform:none}
+  #teja .reveal.arrive{animation:tk-up .28s ease-out both}
+}
+
 </style>
 </head>
 <body>
@@ -929,7 +947,8 @@ html{scroll-padding-top:100px}
   const sections=all('[data-view]');
   const updateCurrent=name=>{all('nav a[data-route]').forEach(el=>{if(el.dataset.route===name)el.setAttribute('aria-current','location');else el.removeAttribute('aria-current');});};
   all('a[data-route]').forEach(link=>link.addEventListener('click',event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const section=find('#'+link.dataset.route);if(!section)return;event.preventDefault();setMenu(false);updateCurrent(link.dataset.route);if(!embedded)history.replaceState(null,'','#'+link.dataset.route);section.scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});}));
-  let ticking=false;const scrollCurrent=()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;let current='home';for(const s of sections){if(s.getBoundingClientRect().top<=Math.min(220,window.innerHeight*.32))current=s.dataset.view;}updateCurrent(current);});};window.addEventListener('scroll',scrollCurrent,{passive:true});scrollCurrent();if(!embedded&&location.hash){const initial=sections.find(s=>'#'+s.dataset.view===location.hash);if(initial)requestAnimationFrame(()=>initial.scrollIntoView({block:'start'}));}
+  // Track the active section using the browser's intersection engine, not a layout-read loop on each scroll frame.
+  if('IntersectionObserver' in window){const visibleSections=new Set();const navSpy=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting)visibleSections.add(entry.target);else visibleSections.delete(entry.target);}let current=null;for(const section of sections){if(visibleSections.has(section))current=section;}if(current)updateCurrent(current.dataset.view);},{rootMargin:'-15% 0px -65% 0px',threshold:0});sections.forEach(section=>navSpy.observe(section));}else updateCurrent(location.hash.slice(1)||'home');if(!embedded&&location.hash){const initial=sections.find(s=>'#'+s.dataset.view===location.hash);if(initial)requestAnimationFrame(()=>initial.scrollIntoView({block:'start'}));}
   all('.reveal').forEach(card => reveal?.observe(card));
 
   all('.skill').forEach(card => {
